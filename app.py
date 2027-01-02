@@ -5,7 +5,9 @@ import pytz
 import streamlit as st
 
 st.set_page_config(
-    page_title="Inventario de Telas - Mamá", page_icon="🧵", layout="wide"
+    page_title="Inventario de Telas - CUERINA NATITEX",
+    page_icon="🧵",
+    layout="wide",
 )
 
 TZ_BOLIVIA = pytz.timezone("America/La_Paz")
@@ -29,27 +31,33 @@ COLS_HIST = [
     "Quién retiró",
 ]
 
-COLORES_REALES = [
-    "Negro",
-    "Blanco",
-    "Beige",
-    "Hueso",
-    "Marrón Oscuro",
-    "Marrón Claro (Caramelo)",
-    "Azul Marino",
-    "Gris Oscuro (Plomo)",
-    "Gris Claro",
-    "Vino / Bordó",
-    "Rojo",
-    "Verde Militar",
-    "Azul Rey",
-    "Amarillo",
-    "Naranja",
-    "Rosa / Rosado",
-    "Turquesa",
-    "Lila / Morado",
-    "Melón",
-    "Camel",
+INVENTARIO_INICIAL_DATOS = [
+    ("Cuerina", "HDL - 336 Negro Mate II", 5.0, 35.0),
+    ("Cuerina", "#28 Negro Matte III", 3.0, 35.0),
+    ("Pana", "#1 Negro Mate (HDB - 569)", 389.0, 35.0),
+    ("Cuerina", "04 Plomo Claro", 17.0, 35.0),
+    ("Cuerina", "#24 Azul Eléctrico", 14.0, 35.0),
+    ("Cuerina", "#19 Verde Bandera", 10.0, 35.0),
+    ("Cuerina", "#9 Blanco", 10.0, 35.0),
+    ("Cuerina", "#20 Lila", 9.0, 35.0),
+    ("Cuerina", "#8 Azul Pastel", 9.0, 35.0),
+    ("Cuerina", "#22 Amarillo", 8.0, 35.0),
+    ("Cuerina", "#13 Beis Oscuro", 7.0, 35.0),
+    ("Cuerina", "#11 Rojo", 6.0, 35.0),
+    ("Cuerina", "#10 Vino", 5.0, 35.0),
+    ("Cuerina", "#7 Naranja (cinta roja, metros variados)", 4.0, 35.0),
+    ("Cuerina", "#17 Beis Intermedio", 4.0, 35.0),
+    ("Cuerina", "#23 Verde Viva", 3.0, 35.0),
+    ("Cuerina", "#21 Rosado", 3.0, 35.0),
+    ("Cuerina", "Crespo Plomo", 1.0, 35.0),
+    ("Cuerina", "#25 Celeste", 1.0, 35.0),
+    ("Cuerina", "#3 Camel", 1.0, 35.0),
+    ("Pana", "#2 Rojo", 8.0, 35.0),
+    ("Pana", "#3 Vino", 6.0, 35.0),
+    ("Pana", "#4 Plomo (HDB)", 2.0, 35.0),
+    ("Sparta", "HDB 568 sparta) 1010", 7.0, 40.0),
+    ("Sparta", "HDB 568 (sparta) 1014", 4.0, 40.0),
+    ("Sparta", "HDB 568 (sparta) 1013", 4.0, 40.0),
 ]
 
 
@@ -157,7 +165,7 @@ def _normalizar_inv(df: pd.DataFrame) -> pd.DataFrame:
       pd.to_numeric(df["Metros Stock"], errors="coerce").fillna(0.0)
   )
   df["Precio (Bs)"] = (
-      pd.to_numeric(df["Precio (Bs)"], errors="coerce").fillna(30.0)
+      pd.to_numeric(df["Precio (Bs)"], errors="coerce").fillna(35.0)
   )
   df = df.reset_index(drop=True)
   if (df["ID"] <= 0).any():
@@ -188,13 +196,15 @@ def crear_inventario_inicial() -> pd.DataFrame:
   return pd.DataFrame([
       {
           "ID": i,
-          "Tipo de Tela": "Cuerina",
+          "Tipo de Tela": tipo,
           "Color": color,
-          "Rollos": 1.0,
-          "Metros Stock": 50.0,
-          "Precio (Bs)": 30.0,
+          "Rollos": float(rollos),
+          "Metros Stock": float(rollos) * 50.0,
+          "Precio (Bs)": float(precio),
       }
-      for i, color in enumerate(COLORES_REALES, start=1)
+      for i, (tipo, color, rollos, precio) in enumerate(
+          INVENTARIO_INICIAL_DATOS, start=1
+      )
   ])
 
 
@@ -300,6 +310,13 @@ if "inventario" not in st.session_state:
 else:
   modo_guardado = st.session_state.get("modo_guardado", "Excel local (temporal)")
 
+if "ultimo_aviso" not in st.session_state:
+  st.session_state.ultimo_aviso = ""
+if "salida_reset_id" not in st.session_state:
+  st.session_state.salida_reset_id = 0
+if "entrada_reset_id" not in st.session_state:
+  st.session_state.entrada_reset_id = 0
+
 if st.sidebar.button("🔄 Recargar desde Google Sheets"):
   abrir_hoja_sheets.clear()
   inv_cargado, modo_guardado = cargar_inventario()
@@ -309,9 +326,11 @@ if st.sidebar.button("🔄 Recargar desde Google Sheets"):
 
 st.title("🧵 Control de Inventario de Cuerina")
 st.caption(f"Guardado: **{modo_guardado}**")
+if st.session_state.ultimo_aviso:
+  st.success(st.session_state.ultimo_aviso)
 st.markdown(
-    "💡 **Regla clave:** 1 Rollo = 50 metros exactos. Al pulsar los botones"
-    " de sumar o restar, los metros se calculan solos al instante."
+    "💡 **Regla clave:** 1 Rollo = 50 metros exactos. Precios: **35 Bs** "
+    "(Cuerina/Pana) y **40 Bs** (Sparta)."
 )
 st.markdown("---")
 
@@ -328,10 +347,16 @@ with tab1:
   inv = st.session_state.inventario
   total_rollos = float(inv["Rollos"].sum()) if not inv.empty else 0.0
   total_metros = float(inv["Metros Stock"].sum()) if not inv.empty else 0.0
+  valor_total_bs = (
+      float((inv["Metros Stock"] * inv["Precio (Bs)"]).sum())
+      if not inv.empty
+      else 0.0
+  )
 
-  c1, c2 = st.columns(2)
+  c1, c2, c3 = st.columns(3)
   c1.metric("Total Rollos Almacenados", f"{total_rollos:.1f} rollos")
   c2.metric("Metros Totales en Stock", f"{total_metros:.1f} mts")
+  c3.metric("Valor Estimado en Stock", f"{valor_total_bs:,.2f} Bs")
   st.markdown("---")
 
   if not inv.empty:
@@ -342,22 +367,43 @@ with tab1:
           + ", ".join(bajos["Color"].tolist())
       )
 
-    for index, row in inv.iterrows():
+    col_f1, col_f2 = st.columns([3, 1])
+    filtro_color = col_f1.text_input(
+        "🔎 Filtrar por color o tipo",
+        placeholder="Ej. Negro, Pana, Sparta, HDL...",
+    )
+    solo_bajos = col_f2.checkbox("Solo stock bajo (< 2 rollos)")
+
+    inv_vista = inv.copy()
+    if filtro_color.strip():
+      q = filtro_color.strip().lower()
+      inv_vista = inv_vista[
+          inv_vista["Color"].str.lower().str.contains(q, na=False)
+          | inv_vista["Tipo de Tela"].str.lower().str.contains(q, na=False)
+      ]
+    if solo_bajos:
+      inv_vista = inv_vista[inv_vista["Rollos"] < 2.0]
+
+    for index, row in inv_vista.iterrows():
       with st.container():
-        col_info, col_controls, col_btn = st.columns([3, 3, 1.5])
+        col_info, col_controls, col_btn = st.columns([3.3, 3.0, 1.7])
+        valor_item = float(row["Metros Stock"]) * float(row["Precio (Bs)"])
         with col_info:
-          st.markdown(f"### 🏷️ {row['Color']}")
+          st.markdown(f"### 🏷️ {row['Tipo de Tela']} — {row['Color']}")
           st.write(
               f"📦 **Rollos:** {row['Rollos']} | 📏 **Metros:**"
               f" {row['Metros Stock']} mts"
           )
-          st.write(f"💰 **Precio/m:** {row['Precio (Bs)']} Bs")
+          st.write(
+              f"💰 **Precio/m:** {row['Precio (Bs)']} Bs | **Subtotal:**"
+              f" {valor_item:,.2f} Bs"
+          )
 
         with col_controls:
           st.write("Ajuste Rápido:")
-          sub1, sub2 = st.columns(2)
+          sub1, sub2, sub3 = st.columns(3)
           with sub1:
-            if st.button("➕ 1 Rollo", key=f"plus_{index}"):
+            if st.button("➕ 1", key=f"plus_{index}"):
               st.session_state.inventario.at[index, "Rollos"] = round(
                   float(st.session_state.inventario.at[index, "Rollos"]) + 1.0,
                   2,
@@ -373,9 +419,12 @@ with tab1:
                   "Sistema",
               )
               if ok1 and ok2:
+                st.session_state.ultimo_aviso = (
+                    f"+1 rollo agregado a {row['Color']}."
+                )
                 st.rerun()
           with sub2:
-            if st.button("➖ 1 Rollo", key=f"minus_{index}"):
+            if st.button("➖ 1", key=f"minus_{index}"):
               if float(st.session_state.inventario.at[index, "Rollos"]) >= 1.0:
                 st.session_state.inventario.at[index, "Rollos"] = round(
                     float(st.session_state.inventario.at[index, "Rollos"])
@@ -393,24 +442,61 @@ with tab1:
                     "Ajuste Directo",
                 )
                 if ok1 and ok2:
+                  st.session_state.ultimo_aviso = (
+                      f"-1 rollo descontado de {row['Color']}."
+                  )
                   st.rerun()
               else:
                 st.warning("No hay rollos suficientes.")
+          with sub3:
+            if st.button("➖ 0.5", key=f"minus_half_{index}"):
+              if float(st.session_state.inventario.at[index, "Rollos"]) >= 0.5:
+                st.session_state.inventario.at[index, "Rollos"] = round(
+                    float(st.session_state.inventario.at[index, "Rollos"])
+                    - 0.5,
+                    2,
+                )
+                st.session_state.inventario.at[index, "Metros Stock"] = (
+                    st.session_state.inventario.at[index, "Rollos"] * 50.0
+                )
+                ok1 = guardar_inventario(st.session_state.inventario)
+                ok2 = registrar_movimiento(
+                    f"{row['Tipo de Tela']} - {row['Color']}",
+                    "Salida Rápida (medio rollo)",
+                    0.5,
+                    "Ajuste Directo",
+                )
+                if ok1 and ok2:
+                  st.session_state.ultimo_aviso = (
+                      f"-0.5 rollos descontados de {row['Color']}."
+                  )
+                  st.rerun()
+              else:
+                st.warning("Stock insuficiente.")
 
         with col_btn:
-          st.write("")
+          confirmar_del = st.checkbox("Confirmar", key=f"conf_del_{index}")
           if st.button("🗑️ Borrar", key=f"del_{index}"):
-            st.session_state.inventario = (
-                st.session_state.inventario.drop(index).reset_index(drop=True)
-            )
-            if guardar_inventario(st.session_state.inventario):
-              st.rerun()
+            if confirmar_del:
+              st.session_state.inventario = (
+                  st.session_state.inventario.drop(index).reset_index(
+                      drop=True
+                  )
+              )
+              if guardar_inventario(st.session_state.inventario):
+                st.session_state.ultimo_aviso = (
+                    f"Se eliminó {row['Color']} del inventario."
+                )
+                st.rerun()
+            else:
+              st.warning("Marca Confirmar.")
         st.divider()
 
 with tab_entrada:
   st.subheader("📥 Registrar Entrada de Mercadería")
+  eid = st.session_state.entrada_reset_id
   with st.form("form_entrada_mercaderia", clear_on_submit=True):
-    col_a, col_b = st.columns([2, 1])
+    col_a, col_b, col_c = st.columns([2, 1.5, 1])
     colores_existentes = [""] + sorted(
         st.session_state.inventario["Color"]
         .dropna()
@@ -418,22 +504,45 @@ with tab_entrada:
         .unique()
         .tolist()
     )
-    color_sel = col_a.selectbox("Color existente", colores_existentes)
-    color_nuevo = col_b.text_input("O escribir color nuevo")
+    color_sel = col_a.selectbox(
+        "Color / código existente", colores_existentes, key=f"ent_sel_{eid}"
+    )
+    color_nuevo = col_b.text_input(
+        "O escribir color nuevo", key=f"ent_nuevo_{eid}"
+    )
+    tipo_nuevo = col_c.selectbox(
+        "Tipo si es nuevo", ["Cuerina", "Pana", "Sparta"], key=f"ent_tipo_{eid}"
+    )
 
     c1, c2, c3 = st.columns(3)
     rollos_ent = c1.number_input(
-        "Rollos ingresados", min_value=0.0, step=0.5, value=1.0
+        "Rollos ingresados",
+        min_value=0.0,
+        step=0.5,
+        value=1.0,
+        key=f"ent_rollos_{eid}",
     )
     metros_extra = c2.number_input(
-        "Metros extra", min_value=0.0, step=1.0, value=0.0
+        "Metros extra",
+        min_value=0.0,
+        step=1.0,
+        value=0.0,
+        key=f"ent_extra_{eid}",
     )
     costo_total = c3.number_input(
-        "Costo total (sin desglosar IVA)", min_value=0.0, step=10.0, value=0.0
+        "Costo total (sin desglosar IVA)",
+        min_value=0.0,
+        step=10.0,
+        value=0.0,
+        key=f"ent_costo_{eid}",
     )
 
-    proveedor = st.text_input("Proveedor / Lote / Guía")
-    nota_ent = st.text_input("Nota de entrada (opcional)")
+    proveedor = st.text_input(
+        "Proveedor / Lote / Guía", key=f"ent_prov_{eid}"
+    )
+    nota_ent = st.text_input(
+        "Nota de entrada (opcional)", key=f"ent_nota_{eid}"
+    )
     btn_entrada = st.form_submit_button("Guardar Entrada de Mercadería")
 
     if btn_entrada:
@@ -465,14 +574,15 @@ with tab_entrada:
               if not st.session_state.inventario.empty
               else 1
           )
-          tipo_tela = "Cuerina"
+          tipo_tela = tipo_nuevo
+          precio_def = 40.0 if tipo_tela == "Sparta" else 35.0
           fila = pd.DataFrame([{
               "ID": nuevo_id,
               "Tipo de Tela": tipo_tela,
               "Color": color_final,
               "Rollos": round(metros_sumar / 50.0, 2),
               "Metros Stock": metros_sumar,
-              "Precio (Bs)": 30.0,
+              "Precio (Bs)": precio_def,
           }])
           st.session_state.inventario = pd.concat(
               [st.session_state.inventario, fila], ignore_index=True
@@ -492,33 +602,45 @@ with tab_entrada:
             proveedor.strip() or "Proveedor",
         )
         if ok1 and ok2:
-          st.success(
+          st.session_state.entrada_reset_id += 1
+          st.session_state.ultimo_aviso = (
               f"Entrada guardada: +{metros_sumar:.1f} m en {color_final}."
           )
           st.rerun()
 
 with tab2:
   st.subheader("📝 Registrar Salida de Tela (Anotar Quién y Cuándo)")
+  rid = st.session_state.salida_reset_id
+
   if st.session_state.inventario.empty:
     st.info("No hay telas en inventario.")
   else:
-    with st.form("form_salida"):
+    with st.form("form_salida", clear_on_submit=True):
       colores_disp = (
           st.session_state.inventario["Tipo de Tela"]
           + " - "
           + st.session_state.inventario["Color"]
       ).tolist()
-      tela_elegida = st.selectbox("Selecciona el Color de Tela", colores_disp)
+      tela_elegida = st.selectbox(
+          "Selecciona el Color de Tela",
+          colores_disp,
+          key=f"salida_tela_{rid}",
+      )
       cant_rollos = st.number_input(
           "¿Cuántos rollos se sacan? (1 rollo = 50 metros)",
           min_value=0.5,
           step=0.5,
           value=1.0,
+          key=f"salida_rollos_{rid}",
       )
       persona = st.text_input(
-          "¿Quién retiró la tela? (Nombre del cliente/comprador)"
+          "¿Quién retiró la tela? (Nombre del cliente/comprador)",
+          key=f"salida_persona_{rid}",
       )
-      nota = st.text_input("Nota o Detalle Extra (Opcional)")
+      nota = st.text_input(
+          "Nota o Detalle Extra (Opcional)",
+          key=f"salida_nota_{rid}",
+      )
       btn_registrar = st.form_submit_button("Confirmar Salida")
 
       if btn_registrar:
@@ -555,9 +677,11 @@ with tab2:
                   tela_elegida, accion_txt, cant_rollos, persona.strip()
               )
               if ok1 and ok2:
-                st.success(
-                    f"¡Registrado! Se descontaron {cant_rollos} rollos"
-                    f" ({cant_rollos * 50} metros)."
+                st.session_state.salida_reset_id += 1
+                st.session_state.ultimo_aviso = (
+                    f"Salida registrada: -{cant_rollos} rollos"
+                    f" ({cant_rollos * 50} m) de {tela_elegida} para"
+                    f" {persona.strip()}."
                 )
                 st.rerun()
             else:
@@ -568,37 +692,70 @@ with tab3:
   df_historial = cargar_historial()
 
   if not df_historial.empty:
-    salidas_ventas = df_historial[
+    cant_serie = pd.to_numeric(
+        df_historial["Cantidad (Rollos)"], errors="coerce"
+    ).fillna(0.0)
+    es_entrada = (
+        df_historial["Acción"]
+        .astype(str)
+        .str.contains("Entrada|Creación", case=False, na=False)
+    )
+    es_salida = (
         df_historial["Acción"]
         .astype(str)
         .str.contains("Salida|nota", case=False, na=False)
-    ]
-    cant_num = pd.to_numeric(
-        salidas_ventas["Cantidad (Rollos)"], errors="coerce"
-    ).fillna(0.0)
-    total_rollos_salidos = cant_num.sum()
-    ingreso_estimado = total_rollos_salidos * 50.0 * 30.0
-    st.info(
-        "💵 **Resumen Financiero:** Salidas registradas:"
-        f" {total_rollos_salidos:.1f} rollos (~{total_rollos_salidos * 50:.1f}"
-        f" metros). Ingreso estimado en Bs: {ingreso_estimado:,.2f} Bs"
     )
 
-  busqueda = st.text_input(
-      "🔍 Buscar en el historial (por color, cliente o nota)"
-  )
-  if not df_historial.empty:
-    df_mostrar = df_historial.iloc[::-1]
-    if busqueda:
+    total_entradas = float(cant_serie[es_entrada].sum())
+    total_salidas = float(cant_serie[es_salida].sum())
+    ingreso_estimado = total_salidas * 50.0 * 35.0
+
+    k1, k2, k3 = st.columns(3)
+    k1.metric("Entradas Registradas", f"{total_entradas:.1f} rollos")
+    k2.metric("Salidas Registradas", f"{total_salidas:.1f} rollos")
+    k3.metric("Ingreso Estimado (Salidas)", f"{ingreso_estimado:,.2f} Bs")
+
+    f1, f2, f3 = st.columns([2, 1.5, 1.5])
+    busqueda = f1.text_input(
+        "🔍 Buscar (color, cliente o nota)", key="hist_busqueda"
+    )
+    tipo_filtro = f2.selectbox(
+        "Tipo de movimiento",
+        ["Todos", "Entradas", "Salidas"],
+        key="hist_tipo",
+    )
+    fecha_desde = f3.text_input(
+        "Desde fecha (YYYY-MM-DD)", placeholder="2027-01-01", key="hist_desde"
+    )
+
+    df_mostrar = df_historial.iloc[::-1].copy()
+    if tipo_filtro == "Entradas":
+      df_mostrar = df_mostrar[
+          df_mostrar["Acción"]
+          .astype(str)
+          .str.contains("Entrada|Creación", case=False, na=False)
+      ]
+    elif tipo_filtro == "Salidas":
+      df_mostrar = df_mostrar[
+          df_mostrar["Acción"]
+          .astype(str)
+          .str.contains("Salida|nota", case=False, na=False)
+      ]
+    if fecha_desde.strip():
+      df_mostrar = df_mostrar[
+          df_mostrar["Fecha"].astype(str) >= fecha_desde.strip()
+      ]
+    if busqueda.strip():
       df_mostrar = df_mostrar[
           df_mostrar.astype(str)
           .apply(lambda x: x.str.contains(busqueda, case=False, na=False))
           .any(axis=1)
       ]
+
     st.dataframe(df_mostrar, use_container_width=True)
-    csv = df_historial.to_csv(index=False).encode("utf-8")
+    csv = df_mostrar.to_csv(index=False).encode("utf-8")
     st.download_button(
-        "📥 Descargar Historial en CSV",
+        "📥 Descargar Historial Filtrado (CSV)",
         csv,
         "historial_movimientos.csv",
         "text/csv",
@@ -638,8 +795,8 @@ with tab4:
           )
           st.session_state.inventario.at[idx_edit, "Precio (Bs)"] = nuevo_precio
           if guardar_inventario(st.session_state.inventario):
-            st.success(
-                f"¡Actualizado correctamente a '{nuevo_nombre_color.strip()}'!"
+            st.session_state.ultimo_aviso = (
+                f"Actualizado a '{nuevo_nombre_color.strip()}'."
             )
             st.rerun()
         else:
@@ -647,13 +804,13 @@ with tab4:
 
 st.sidebar.header("✨ Agregar Nueva Tela")
 with st.sidebar.form("form_nueva_tela", clear_on_submit=True):
-  ntipo = st.text_input("Tipo de Tela", value="Cuerina")
-  ncolor = st.text_input("Nombre del Color")
+  ntipo = st.selectbox("Tipo de Tela", ["Cuerina", "Pana", "Sparta"])
+  ncolor = st.text_input("Nombre del Color / Código")
   nrollos = st.number_input(
       "Rollos Iniciales", min_value=1.0, value=1.0, step=1.0
   )
   nprecio = st.number_input(
-      "Precio por Metro (Bs)", min_value=0.0, value=30.0, step=0.5
+      "Precio por Metro (Bs)", min_value=0.0, value=35.0, step=0.5
   )
   if st.form_submit_button("Guardar Tela"):
     if ncolor.strip():
@@ -664,7 +821,7 @@ with st.sidebar.form("form_nueva_tela", clear_on_submit=True):
       )
       fila_nueva = pd.DataFrame([{
           "ID": nuevo_id,
-          "Tipo de Tela": ntipo.strip() or "Cuerina",
+          "Tipo de Tela": ntipo,
           "Color": ncolor.strip(),
           "Rollos": nrollos,
           "Metros Stock": nrollos * 50.0,
@@ -675,12 +832,13 @@ with st.sidebar.form("form_nueva_tela", clear_on_submit=True):
       )
       ok1 = guardar_inventario(st.session_state.inventario)
       ok2 = registrar_movimiento(
-          f"{ntipo.strip() or 'Cuerina'} - {ncolor.strip()}",
+          f"{ntipo} - {ncolor.strip()}",
           "Creación de tela",
           nrollos,
           "Admin",
       )
       if ok1 and ok2:
+        st.session_state.ultimo_aviso = f"¡{ncolor.strip()} agregado!"
         st.sidebar.success(f"¡{ncolor.strip()} agregado!")
         st.rerun()
     else:
